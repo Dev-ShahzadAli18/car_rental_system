@@ -52,6 +52,11 @@ class _LoginPageState extends State<LoginPage> {
       return false;
     }
 
+    if (phone.text.trim().isEmpty) {
+      showMessage("Please enter your phone number");
+      return false;
+    }
+
     if (password.text != confirmPassword.text) {
       showMessage("Passwords do not match");
       return false;
@@ -80,8 +85,10 @@ class _LoginPageState extends State<LoginPage> {
       );
     } else {
       errorMessage = await AuthService.signUp(
+        name: name.text.trim(),
         email: email.text.trim(),
         password: password.text.trim(),
+        phoneNumber: phone.text.trim(),
       );
       if (errorMessage == null) {
         showMessage("Account created successfully");
@@ -100,6 +107,30 @@ class _LoginPageState extends State<LoginPage> {
     if (mounted) {
       setState(() => loading = false);
     }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    if (loading) {
+      return;
+    }
+
+    setState(() => loading = true);
+    final result = await AuthService.signInWithGoogle();
+
+    if (!mounted) {
+      return;
+    }
+
+    if (result.isSuccess) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const MainNavWrapper()),
+      );
+    } else if (!result.cancelled) {
+      showMessage(result.errorMessage ?? "Google sign-in failed.");
+    }
+
+    setState(() => loading = false);
   }
 
   void showMessage(String text) {
@@ -374,9 +405,7 @@ class _LoginPageState extends State<LoginPage> {
                 CustomOutlinedButton(
                   text: "Continue with Google",
                   icon: Icons.g_mobiledata_rounded,
-                  onTap: () {
-                    showMessage("Google sign in is currently in demo mode");
-                  },
+                  onTap: loading ? null : _handleGoogleSignIn,
                   width: double.infinity,
                   height: 52,
                   radius: 26,
