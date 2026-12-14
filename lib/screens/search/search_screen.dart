@@ -63,7 +63,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _onCarTapped(CarModel car) {
-    Navigator.of(  
+    Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => CarDetailsScreen(car: car)));
   }
