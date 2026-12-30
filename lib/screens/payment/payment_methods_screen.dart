@@ -54,6 +54,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
       appBar: CustomAppBar(
         type: AppBarType.inner,
         title: 'Payment methods',
+        maxWidth: Responsive.maxFormWidth,
         onOptionsTap: () {},
       ),
       body: Stack(
@@ -61,7 +62,12 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
           ResponsiveContentWrapper(
             maxWidth: Responsive.maxFormWidth,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
+              padding: EdgeInsets.fromLTRB(
+                Responsive.horizontalPadding(context),
+                10,
+                Responsive.horizontalPadding(context),
+                Responsive.bottomInset(context) + 100,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

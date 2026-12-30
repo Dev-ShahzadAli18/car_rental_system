@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/favorites_service.dart';
 import '../../utils/responsive.dart';
 import '../../models/brand_model.dart';
 import '../../models/car_model.dart';
@@ -76,18 +77,21 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final horizontal = Responsive.horizontalPadding(context);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
         type: AppBarType.inner,
         title: 'Search',
+        maxWidth: Responsive.maxWideContentWidth,
         onBackTap: widget.onBackTap,
         onOptionsTap: () {},
       ),
       body: ResponsiveContentWrapper(
-        maxWidth: 800,
+        maxWidth: Responsive.maxWideContentWidth,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.symmetric(horizontal: horizontal),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -142,44 +146,41 @@ class _SearchScreenState extends State<SearchScreen> {
                     final int crossAxisCount = Responsive.gridColumns(
                       availableWidth,
                     );
-                    final double itemWidth =
-                        (availableWidth - (crossAxisCount - 1) * 14) /
-                        crossAxisCount;
-                    final double targetCardHeight =
-                        availableWidth < Responsive.smallPhoneBreakpoint
-                        ? 230.0
-                        : 245.0;
-                    final double aspectRatio = (itemWidth / targetCardHeight)
-                        .clamp(0.55, 0.75);
+                    final double aspectRatio = Responsive.gridCardAspectRatio(
+                      availableWidth,
+                      crossAxisCount,
+                    );
 
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _filteredCars.length,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: crossAxisCount,
-                        crossAxisSpacing: 14,
-                        mainAxisSpacing: 14,
-                        childAspectRatio: aspectRatio,
+                    return ListenableBuilder(
+                      listenable: FavoritesService.instance,
+                      builder: (context, _) => GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _filteredCars.length,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: crossAxisCount,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                          childAspectRatio: aspectRatio,
+                        ),
+                        itemBuilder: (context, index) {
+                          final car = _filteredCars[index];
+                          return CarCard(
+                            car: car,
+                            showBookNowButton: true,
+                            onTap: () => _onCarTapped(car),
+                            onBookNow: () => _onBookNowTapped(car),
+                            onFavoriteToggle: () {
+                              FavoritesService.instance.toggle(car);
+                            },
+                          );
+                        },
                       ),
-                      itemBuilder: (context, index) {
-                        final car = _filteredCars[index];
-                        return CarCard(
-                          car: car,
-                          showBookNowButton: true,
-                          onTap: () => _onCarTapped(car),
-                          onBookNow: () => _onBookNowTapped(car),
-                          onFavoriteToggle: () {
-                            setState(() {
-                              car.isFavorite = !car.isFavorite;
-                            });
-                          },
-                        );
-                      },
                     );
                   },
                 ),
 
+              const SizedBox(height: 24),
               const SectionHeader(
                 title: 'Our Popular Cars',
                 actionText: 'View All',
@@ -197,12 +198,14 @@ class _SearchScreenState extends State<SearchScreen> {
                     return CarCard(
                       car: car,
                       style: CarCardStyle.compact,
+                      width: (Responsive.screenWidth(context) * 0.7)
+                          .clamp(220.0, 280.0),
                       onTap: () => _onCarTapped(car),
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 110),
+              SizedBox(height: Responsive.bottomNavPadding(context)),
             ],
           ),
         ),

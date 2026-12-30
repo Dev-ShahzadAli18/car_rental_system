@@ -66,7 +66,12 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           ResponsiveContentWrapper(
             maxWidth: 700,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
+              padding: EdgeInsets.fromLTRB(
+                Responsive.horizontalPadding(context),
+                10,
+                Responsive.horizontalPadding(context),
+                Responsive.bottomInset(context) + 100,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

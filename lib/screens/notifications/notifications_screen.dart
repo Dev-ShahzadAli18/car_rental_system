@@ -113,9 +113,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildNotificationList() {
+    final horizontal = Responsive.horizontalPadding(context);
+
     return ResponsiveContentWrapper(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: EdgeInsets.symmetric(horizontal: horizontal),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -186,7 +188,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               time: 'Yesterday',
               isUnread: false,
             ),
-            const SizedBox(height: 110),
+            SizedBox(height: Responsive.bottomNavPadding(context)),
           ],
         ),
       ),

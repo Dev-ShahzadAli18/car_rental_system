@@ -48,7 +48,10 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _checkAuthAndNavigate() async {
     // Show splash for 2 seconds for a professional branded look
-    await Future.delayed(const Duration(milliseconds: 2000));
+    await Future.wait([
+      Future.delayed(const Duration(milliseconds: 2000)),
+      AuthService.restoreSession(),
+    ]);
     if (!mounted) return;
 
     final bool isUserLoggedIn = AuthService.isLoggedIn;

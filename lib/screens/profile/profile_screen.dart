@@ -6,15 +6,18 @@ import '../../utils/app_text_styles.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/profile_menu_tile.dart';
 import '../Auth/login_screen.dart';
+import '../favorites/favorites_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final VoidCallback? onBackTap;
   final VoidCallback? onNotificationTap;
+  final VoidCallback? onExploreTap;
 
   const ProfileScreen({
     super.key,
     this.onBackTap,
     this.onNotificationTap,
+    this.onExploreTap,
   });
 
   void _confirmLogout(BuildContext context) {
@@ -23,12 +26,20 @@ class ProfileScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Log Out', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: const Text('Are you sure you want to log out of your account?'),
+        title: const Text(
+          'Log Out',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          'Are you sure you want to log out of your account?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           TextButton(
             onPressed: () async {
@@ -43,7 +54,10 @@ class ProfileScreen extends StatelessWidget {
             },
             child: const Text(
               'Log Out',
-              style: TextStyle(color: AppColors.red, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: AppColors.red,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -54,12 +68,18 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = AuthService.currentUser;
-    final String displayName = user?.displayName != null && user!.displayName!.isNotEmpty
-        ? user.displayName!
-        : (user?.email != null && user!.email!.isNotEmpty
-            ? user.email!.split('@').first
-            : 'Benjamin Jack');
+    final String displayName = user != null && user.name.isNotEmpty
+        ? user.name
+        : (user != null ? user.email.split('@').first : 'Benjamin Jack');
     final String displayEmail = user?.email ?? 'benjaminJack@gmail.com';
+
+    final horizontal = Responsive.horizontalPadding(context);
+    final double avatarRadius = Responsive.value<double>(
+      context,
+      smallPhone: 28,
+      mobile: 36,
+      tablet: 42,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -71,7 +91,7 @@ class ProfileScreen extends StatelessWidget {
       ),
       body: ResponsiveContentWrapper(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.symmetric(horizontal: horizontal),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -79,12 +99,11 @@ class ProfileScreen extends StatelessWidget {
 
               Row(
                 children: [
-                  
                   Stack(
                     children: [
-                      const CircleAvatar(
-                        radius: 36,
-                        backgroundImage: NetworkImage(
+                      CircleAvatar(
+                        radius: avatarRadius,
+                        backgroundImage: const NetworkImage(
                           'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
                         ),
                       ),
@@ -96,7 +115,10 @@ class ProfileScreen extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.cardBorder, width: 1.2),
+                            border: Border.all(
+                              color: AppColors.cardBorder,
+                              width: 1.2,
+                            ),
                           ),
                           child: const Icon(
                             Icons.camera_alt_outlined,
@@ -107,7 +129,7 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(width: 16),
+                  SizedBox(width: Responsive.isSmallPhone(context) ? 12 : 16),
 
                   Expanded(
                     child: Column(
@@ -115,24 +137,41 @@ class ProfileScreen extends StatelessWidget {
                       children: [
                         Text(
                           displayName,
-                          style: AppTextStyles.title.copyWith(fontSize: 18),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.title.copyWith(
+                            fontSize:
+                                Responsive.scale(context, 18, min: 15, max: 21),
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           displayEmail,
-                          style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
 
                   Column(
                     children: [
-                      const Icon(Icons.edit_outlined, size: 18, color: AppColors.textSecondary),
+                      const Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         'Edit profile',
-                        style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary, fontSize: 10),
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textSecondary,
+                          fontSize: 10,
+                        ),
                       ),
                     ],
                   ),
@@ -148,7 +187,14 @@ class ProfileScreen extends StatelessWidget {
               ProfileMenuTile(
                 icon: Icons.favorite_border_rounded,
                 title: 'Favorite Cars',
-                onTap: () {},
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          FavoritesScreen(onExploreTap: onExploreTap),
+                    ),
+                  );
+                },
               ),
               ProfileMenuTile(
                 icon: Icons.history_rounded,
@@ -204,7 +250,8 @@ class ProfileScreen extends StatelessWidget {
                 iconColor: AppColors.red,
                 onTap: () => _confirmLogout(context),
               ),
-              const SizedBox(height: 110),
+              SizedBox(height: Responsive.bottomNavPadding(context)),
+              IconButton(onPressed: () {}, icon: Icon(Icons.more)),
             ],
           ),
         ),

@@ -46,3 +46,6 @@ app.*.map.json
 .venv/
 config.bat
 node_modules
+.env
+.env.*
+!.env.example

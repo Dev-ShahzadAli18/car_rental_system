@@ -6,6 +6,8 @@ import '../../utils/responsive.dart';
 import '../../widgets/app_input_field.dart';
 import '../../widgets/custom_button.dart';
 import '../main_nav_wrapper.dart';
+import 'forgot_password_screen.dart';
+import 'verify_email_screen.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -76,37 +78,72 @@ class _LoginPageState extends State<LoginPage> {
     }
 
     setState(() => loading = true);
+    final wasLogin = isLogin;
+    final emailText = email.text.trim();
+    final passwordText = password.text.trim();
 
-    String? errorMessage;
-    if (isLogin) {
-      errorMessage = await AuthService.signIn(
-        email: email.text.trim(),
-        password: password.text.trim(),
+    SignInResult result;
+    if (wasLogin) {
+      result = await AuthService.signIn(
+        email: emailText,
+        password: passwordText,
       );
     } else {
-      errorMessage = await AuthService.signUp(
+      final error = await AuthService.signUp(
         name: name.text.trim(),
-        email: email.text.trim(),
-        password: password.text.trim(),
+        email: emailText,
+        password: passwordText,
         phoneNumber: phone.text.trim(),
       );
-      if (errorMessage == null) {
-        showMessage("Account created successfully");
+      result = error == null
+          ? const SignInResult.emailNotVerified()
+          : SignInResult.failure(error);
+    }
+    if (!mounted) return;
+
+    if (result.emailNotVerified) {
+      // The account exists now, so coming back here should show the login form.
+      setState(() => isLogin = true);
+      final verified = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              VerifyEmailScreen(email: emailText, sendNewCode: wasLogin),
+        ),
+      );
+      if (!mounted) return;
+      if (verified != true) {
+        setState(() => loading = false);
+        return;
       }
+      result = await AuthService.signIn(
+        email: emailText,
+        password: passwordText,
+      );
+      if (!mounted) return;
     }
 
-    if (errorMessage != null) {
-      showMessage(errorMessage);
-    } else if (mounted) {
+    setState(() => loading = false);
+    if (result.isSuccess) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const MainNavWrapper()),
       );
+    } else {
+      showMessage(result.errorMessage ?? "Login failed. Please try again.");
     }
+  }
 
-    if (mounted) {
-      setState(() => loading = false);
-    }
+  Future<void> _openForgotPassword() async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ForgotPasswordScreen(initialEmail: email.text.trim()),
+      ),
+    );
+    if (!mounted || changed != true) return;
+    password.clear();
+    showMessage("Password changed. Please log in.");
   }
 
   Future<void> _handleGoogleSignIn() async {
@@ -152,10 +189,13 @@ class _LoginPageState extends State<LoginPage> {
         child: ResponsiveContentWrapper(
           maxWidth: Responsive.maxFormWidth,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            padding: EdgeInsets.symmetric(
+              horizontal: Responsive.horizontalPadding(context) + 4,
+              vertical: Responsive.isShortScreen(context) ? 12 : 20,
+            ),
             child: Column(
               children: [
-                const SizedBox(height: 16),
+                SizedBox(height: Responsive.isShortScreen(context) ? 8 : 16),
 
                 // Branded App Logo
                 Container(
@@ -324,9 +364,7 @@ class _LoginPageState extends State<LoginPage> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: GestureDetector(
-                      onTap: () {
-                        showMessage("Reset password link sent to your email");
-                      },
+                      onTap: _openForgotPassword,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Text(

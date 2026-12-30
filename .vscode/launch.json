@@ -1,0 +1,12 @@
+{
+    // Runs on whichever device is selected in the status bar.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Flutter (car_rental_system)",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart"
+        }
+    ]
+}

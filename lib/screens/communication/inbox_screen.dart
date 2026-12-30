@@ -34,24 +34,32 @@ class _InboxScreenState extends State<InboxScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final horizontal = Responsive.horizontalPadding(context);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(61),
         child: SafeArea(
           bottom: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildHeader(),
-              const Divider(color: AppColors.divider, thickness: 1, height: 1),
-            ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: Responsive.maxContentWidth),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildHeader(horizontal),
+                  const Divider(color: AppColors.divider, thickness: 1, height: 1),
+                ],
+              ),
+            ),
           ),
         ),
       ),
       body: ResponsiveContentWrapper(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.symmetric(horizontal: horizontal),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -61,7 +69,7 @@ class _InboxScreenState extends State<InboxScreen> {
               _buildStories(),
               const SizedBox(height: 16),
               _buildContactList(),
-              const SizedBox(height: 110),
+              SizedBox(height: Responsive.bottomNavPadding(context)),
             ],
           ),
         ),
@@ -69,9 +77,9 @@ class _InboxScreenState extends State<InboxScreen> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(double horizontal) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: horizontal, vertical: 8),
       child: Row(
         children: [
           GestureDetector(

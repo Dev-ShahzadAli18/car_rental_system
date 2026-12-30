@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/favorites_service.dart';
 import '../../utils/responsive.dart';
 import '../../models/car_model.dart';
 import '../../utils/app_colors.dart';
@@ -26,19 +27,9 @@ class CarDetailsScreen extends StatefulWidget {
 
 class _CarDetailsScreenState extends State<CarDetailsScreen> {
   final int _currentImageIndex = 0;
-  late bool _isFavorite;
-
-  @override
-  void initState() {
-    super.initState();
-    _isFavorite = widget.car.isFavorite;
-  }
 
   void _toggleFavorite() {
-    setState(() {
-      _isFavorite = !_isFavorite;
-      widget.car.isFavorite = _isFavorite;
-    });
+    FavoritesService.instance.toggle(widget.car);
   }
 
   void _openChat(CarModel car) {
@@ -73,16 +64,20 @@ class _CarDetailsScreenState extends State<CarDetailsScreen> {
       ),
       body: Stack(
         children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 100),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildCarImage(car),
-                _buildImageDots(),
-                const SizedBox(height: 20),
-                _buildDetailsCard(car),
-              ],
+          ResponsiveContentWrapper(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                bottom: Responsive.bottomInset(context) + 100,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildCarImage(car),
+                  _buildImageDots(),
+                  const SizedBox(height: 20),
+                  _buildDetailsCard(car),
+                ],
+              ),
             ),
           ),
           _buildBookButton(car),
@@ -93,11 +88,13 @@ class _CarDetailsScreenState extends State<CarDetailsScreen> {
 
   Widget _buildCarImage(CarModel car) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(
+        horizontal: Responsive.horizontalPadding(context),
+      ),
       child: Stack(
         children: [
           Container(
-            height: 220,
+            height: Responsive.carDetailsImageHeight(context),
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             child: Center(
@@ -115,28 +112,37 @@ class _CarDetailsScreenState extends State<CarDetailsScreen> {
           Positioned(
             top: 10,
             right: 10,
-            child: GestureDetector(
-              onTap: _toggleFavorite,
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+            child: ListenableBuilder(
+              listenable: FavoritesService.instance,
+              builder: (context, _) {
+                final isFavorite = FavoritesService.instance.isFavorite(car);
+                return GestureDetector(
+                  onTap: _toggleFavorite,
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Icon(
-                  _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  size: 22,
-                  color: _isFavorite ? AppColors.red : AppColors.textSecondary,
-                ),
-              ),
+                    child: Icon(
+                      isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      size: 22,
+                      color:
+                          isFavorite ? AppColors.red : AppColors.textSecondary,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -295,45 +301,50 @@ class _CarDetailsScreenState extends State<CarDetailsScreen> {
           style: AppTextStyles.titleSmall.copyWith(fontSize: 17),
         ),
         const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 0.88,
-          children: [
-            CarFeatureCard(
-              icon: Icons.airline_seat_recline_normal_rounded,
-              title: 'Capacity',
-              value: '${car.seats} Seats',
-            ),
-            CarFeatureCard(
-              icon: Icons.power_outlined,
-              title: 'Engine Out',
-              value: car.engineOutput ?? '670 HP',
-            ),
-            CarFeatureCard(
-              icon: Icons.speed_rounded,
-              title: 'Max Speed',
-              value: car.maxSpeed ?? '250km/h',
-            ),
-            CarFeatureCard(
-              icon: Icons.album_rounded,
-              title: 'Advance',
-              value: car.autopilotType ?? 'Autopilot',
-            ),
-            CarFeatureCard(
-              icon: Icons.bolt_rounded,
-              title: 'Single Charge',
-              value: car.singleChargeOrFuel ?? '405 Miles',
-            ),
-            const CarFeatureCard(
-              icon: Icons.local_parking_rounded,
-              title: 'Advance',
-              value: 'Auto Parking',
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = Responsive.featureGridColumns(constraints.maxWidth);
+            return GridView.count(
+              crossAxisCount: columns,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: columns == 6 ? 0.95 : 0.88,
+              children: [
+                CarFeatureCard(
+                  icon: Icons.airline_seat_recline_normal_rounded,
+                  title: 'Capacity',
+                  value: '${car.seats} Seats',
+                ),
+                CarFeatureCard(
+                  icon: Icons.power_outlined,
+                  title: 'Engine Out',
+                  value: car.engineOutput ?? '670 HP',
+                ),
+                CarFeatureCard(
+                  icon: Icons.speed_rounded,
+                  title: 'Max Speed',
+                  value: car.maxSpeed ?? '250km/h',
+                ),
+                CarFeatureCard(
+                  icon: Icons.album_rounded,
+                  title: 'Advance',
+                  value: car.autopilotType ?? 'Autopilot',
+                ),
+                CarFeatureCard(
+                  icon: Icons.bolt_rounded,
+                  title: 'Single Charge',
+                  value: car.singleChargeOrFuel ?? '405 Miles',
+                ),
+                const CarFeatureCard(
+                  icon: Icons.local_parking_rounded,
+                  title: 'Advance',
+                  value: 'Auto Parking',
+                ),
+              ],
+            );
+          },
         ),
       ],
     );

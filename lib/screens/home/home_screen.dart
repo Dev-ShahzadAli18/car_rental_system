@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/favorites_service.dart';
 import '../../utils/responsive.dart';
 import '../../models/brand_model.dart';
 import '../../models/car_model.dart';
@@ -51,6 +52,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final horizontal = Responsive.horizontalPadding(context);
+    final isSmall = Responsive.isSmallPhone(context);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
@@ -60,7 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: ResponsiveContentWrapper(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.symmetric(horizontal: horizontal),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -70,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: widget.onSearchTap,
                 onFilterTap: widget.onSearchTap,
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: isSmall ? 18 : 24),
               const SectionHeader(title: 'Brands'),
               const SizedBox(height: 14),
               SizedBox(
@@ -79,7 +83,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   scrollDirection: Axis.horizontal,
                   clipBehavior: Clip.none,
                   itemCount: mockBrands.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 25),
+                  separatorBuilder: (_, _) =>
+                      SizedBox(width: isSmall ? 16 : 25),
                   itemBuilder: (context, index) {
                     final brand = mockBrands[index];
                     return BrandItemCard(
@@ -91,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: isSmall ? 18 : 24),
               SectionHeader(
                 title: 'Best Cars',
                 subtitle: 'Available',
@@ -100,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 14),
               SizedBox(
-                height: 250,
+                height: Responsive.bestCarsCarouselHeight(context),
                 child: _filteredCars.isEmpty
                     ? const Center(
                         child: Padding(
@@ -111,26 +116,29 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       )
-                    : ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        itemCount: _filteredCars.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 16),
-                        itemBuilder: (context, index) {
-                          final car = _filteredCars[index];
-                          return CarCard(
-                            car: car,
-                            onTap: () => _onCarTapped(car),
-                            onFavoriteToggle: () {
-                              setState(() {
-                                car.isFavorite = !car.isFavorite;
-                              });
-                            },
-                          );
-                        },
+                    : ListenableBuilder(
+                        listenable: FavoritesService.instance,
+                        builder: (context, _) => ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          itemCount: _filteredCars.length,
+                          separatorBuilder: (_, _) =>
+                              SizedBox(width: isSmall ? 12 : 16),
+                          itemBuilder: (context, index) {
+                            final car = _filteredCars[index];
+                            return CarCard(
+                              car: car,
+                              width: isSmall ? 172 : 190,
+                              onTap: () => _onCarTapped(car),
+                              onFavoriteToggle: () {
+                                FavoritesService.instance.toggle(car);
+                              },
+                            );
+                          },
+                        ),
                       ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: isSmall ? 18 : 24),
               SectionHeader(
                 title: 'Nearby',
                 actionText: 'View All',
@@ -138,13 +146,13 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 14),
               CarCard(
-                height: 150,
+                height: Responsive.bannerCardHeight(context),
                 width: double.infinity,
                 car: mockNearbyCars.first,
                 style: CarCardStyle.banner,
                 onTap: () => _onCarTapped(mockNearbyCars.first),
               ),
-              const SizedBox(height: 110),
+              SizedBox(height: Responsive.bottomNavPadding(context)),
             ],
           ),
         ),

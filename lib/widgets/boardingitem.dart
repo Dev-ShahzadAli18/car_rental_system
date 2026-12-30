@@ -16,24 +16,16 @@ class OnboardingItem {
 
 List<OnboardingItem> onboardingList = [
   OnboardingItem(
-    image: 'https://purepng.com/public/uploads/large/purepng.com-white-ferrari-carcarferrarivehicletransport-961524653637e1uha.png',
-    title: 'Find Your Dream Car',
-    description:
-        'Choose from a wide range of premium, high-performance, and luxury cars for your journey.',
+    image: 'assets/yaris.webp',
+    title: 'Welcome to\nChalo Rent',
+    description: '',
     fallbackIcon: Icons.directions_car_filled_rounded,
   ),
   OnboardingItem(
-    image: 'https://pngimg.com/d/tesla_car_PNG23.png',
-    title: 'Book With Ease',
+    image: 'assets/frr.webp',
+    title: 'Lets Start\nA New Experience\nWith Car rental.',
     description:
-        'Select your favorite car, choose rental dates, and complete your booking in just a few taps.',
+        "Discover your next adventure with Chalo Rent. we're here to provide you with a seamless car rental experience. Let's get started on your journey.",
     fallbackIcon: Icons.electric_car_rounded,
-  ),
-  OnboardingItem(
-    image: 'https://pngimg.com/d/lamborghini_PNG102905.png',
-    title: 'Start Your Journey',
-    description:
-        'Pick up your car smoothly and enjoy an extraordinary, comfortable, and reliable driving experience.',
-    fallbackIcon: Icons.speed_rounded,
   ),
 ];

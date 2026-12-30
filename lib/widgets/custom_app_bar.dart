@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
+import '../utils/responsive.dart';
 
 enum AppBarType { home, inner, simple }
 
@@ -14,6 +15,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int notificationCount;
   final String? avatarUrl;
   final List<Widget>? actions;
+  final double maxWidth;
 
   const CustomAppBar({
     super.key,
@@ -26,17 +28,24 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.notificationCount = 2,
     this.avatarUrl,
     this.actions,
+    this.maxWidth = Responsive.maxContentWidth,
   });
 
   @override
   Widget build(BuildContext context) {
+    final horizontal = Responsive.horizontalPadding(context);
     return SafeArea(
       bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        child: type == AppBarType.home
-            ? _buildHomeAppBar(context)
-            : _buildInnerAppBar(context),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontal, vertical: 8),
+            child: type == AppBarType.home
+                ? _buildHomeAppBar(context)
+                : _buildInnerAppBar(context),
+          ),
+        ),
       ),
     );
   }

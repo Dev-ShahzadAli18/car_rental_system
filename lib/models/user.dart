@@ -3,30 +3,32 @@ class UserModel {
     required this.uid,
     required this.name,
     required this.email,
-    required this.phoneNumber,
-    
+    this.phoneNumber,
   });
 
   final String uid;
   final String name;
   final String email;
-  final String phoneNumber;
 
+  /// Null for users who signed up with Google.
+  final String? phoneNumber;
+
+  /// Uses the field names of the Django API.
   Map<String, dynamic> toMap() {
     return {
-      'uid': uid,
-      'name': name,
+      'id': uid,
+      'first_name': name,
       'email': email,
-      'phoneNumber': phoneNumber,
+      'phone_number': phoneNumber,
     };
   }
 
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
-      uid: map['uid'] as String,
-      name: map['name'] as String,
+      uid: map['id'].toString(),
+      name: map['first_name'] as String,
       email: map['email'] as String,
-      phoneNumber: map['phoneNumber'] as String,
+      phoneNumber: map['phone_number'] as String?,
     );
   }
 }

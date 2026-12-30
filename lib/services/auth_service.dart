@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:car_rental_system/models/user.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+
+import 'api_client.dart';
 
 class GoogleAuthResult {
   const GoogleAuthResult.success() : errorMessage = null, cancelled = false;
@@ -18,200 +21,229 @@ class GoogleAuthResult {
   bool get isSuccess => !cancelled && errorMessage == null;
 }
 
+class SignInResult {
+  const SignInResult.success()
+    : errorMessage = null,
+      emailNotVerified = false;
+
+  const SignInResult.emailNotVerified()
+    : errorMessage = null,
+      emailNotVerified = true;
+
+  const SignInResult.failure(this.errorMessage) : emailNotVerified = false;
+
+  final String? errorMessage;
+  final bool emailNotVerified;
+
+  bool get isSuccess => !emailNotVerified && errorMessage == null;
+}
+
+/// Accounts and login, using the Django backend.
 class AuthService {
-  static Future<void>? _googleSignInInitialization;
+  static const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+  static const _storage = FlutterSecureStorage();
+  static const _sessionKey = 'session';
+  static const _shortTimeout = Duration(seconds: 5);
 
-  /// Returns true if a user is currently authenticated with Firebase
-  static bool get isLoggedIn {
+  static bool _googleReady = false;
+  static UserModel? _user;
+  static String? _refreshToken;
+
+  static bool get isLoggedIn => _user != null;
+
+  static UserModel? get currentUser => _user;
+
+  /// Loads the saved login when the app starts.
+  static Future<void> restoreSession() async {
     try {
-      return firebase_auth.FirebaseAuth.instance.currentUser != null;
-    } catch (e) {
-      debugPrint("AuthService.isLoggedIn check: $e");
-      return false;
-    }
-  }
+      final saved = await _storage.read(key: _sessionKey);
+      if (saved == null) return;
 
-  /// Returns current authenticated Firebase user or null
-  static firebase_auth.User? get currentUser {
-    try {
-      return firebase_auth.FirebaseAuth.instance.currentUser;
-    } catch (e) {
-      debugPrint("AuthService.currentUser check: $e");
-      return null;
-    }
-  }
-
-  /// Signs in with Google and exchanges its ID token for a Firebase credential.
-  static Future<GoogleAuthResult> signInWithGoogle() async {
-    try {
-      if (kIsWeb) {
-        await firebase_auth.FirebaseAuth.instance.signInWithPopup(
-          firebase_auth.GoogleAuthProvider(),
-        );
-      } else {
-        _googleSignInInitialization ??= GoogleSignIn.instance.initialize();
-        await _googleSignInInitialization;
-
-        final googleUser = await GoogleSignIn.instance.authenticate();
-        final idToken = googleUser.authentication.idToken;
-        if (idToken == null) {
-          return const GoogleAuthResult.failure(
-            "Google sign-in did not return an ID token.",
-          );
+      final session = jsonDecode(saved) as Map<String, dynamic>;
+      final refreshToken = session['refresh'] as String;
+      final user = UserModel.fromMap(session['user'] as Map<String, dynamic>);
+      try {
+        await _newAccessToken(refreshToken);
+      } on ApiException catch (error) {
+        if (error.statusCode == 401) {
+          await _clearSession(); // expired, logged out or disabled
+          return;
         }
-
-        final credential = firebase_auth.GoogleAuthProvider.credential(
-          idToken: idToken,
-        );
-        await firebase_auth.FirebaseAuth.instance.signInWithCredential(
-          credential,
-        );
+        // Stay logged in when the server cannot be reached.
       }
-
-      return const GoogleAuthResult.success();
-    } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) {
-        return const GoogleAuthResult.cancelled();
-      }
-      if (error.code == GoogleSignInExceptionCode.clientConfigurationError) {
-        return const GoogleAuthResult.failure(
-          "Google sign-in is missing Android OAuth configuration. Add a web "
-          "OAuth client to Firebase, register this app's signing SHA-1, and "
-          "download the updated google-services.json.",
-        );
-      }
-      return GoogleAuthResult.failure(
-        error.description ?? "Google sign-in failed.",
-      );
-    } on firebase_auth.FirebaseAuthException catch (error) {
-      if (error.code == "popup-closed-by-user" ||
-          error.code == "cancelled-popup-request") {
-        return const GoogleAuthResult.cancelled();
-      }
-      return GoogleAuthResult.failure(
-        error.message ?? "Google sign-in failed.",
-      );
-    } on PlatformException catch (error, stackTrace) {
-      debugPrint(
-        "AuthService.signInWithGoogle platform error "
-        "(${error.code}): ${error.message}\n$stackTrace",
-      );
-      if (error.code == "channel-error") {
-        return const GoogleAuthResult.failure(
-          "The Android Google Sign-In plugin is not registered in this app "
-          "instance. Fully stop the app, rebuild it, and launch it again.",
-        );
-      }
-      return GoogleAuthResult.failure(
-        "Google sign-in failed (${error.code}): "
-        "${error.message ?? "Unknown platform error"}",
-      );
-    } catch (error, stackTrace) {
-      debugPrint(
-        "AuthService.signInWithGoogle unexpected error: "
-        "$error\n$stackTrace",
-      );
-      return GoogleAuthResult.failure(
-        "Google sign-in failed (${error.runtimeType}): $error",
-      );
+      _refreshToken = refreshToken;
+      _user = user;
+    } catch (error) {
+      debugPrint('AuthService.restoreSession: ${error.runtimeType}');
     }
   }
 
-  /// Sign in with email and password
-  static Future<String?> signIn({
+  static Future<SignInResult> signIn({
     required String email,
     required String password,
   }) async {
     try {
-      await firebase_auth.FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: password,
+      await _startSession(
+        await ApiClient.post('login', {'email': email, 'password': password}),
       );
-      return null;
-    } on firebase_auth.FirebaseAuthException catch (error) {
-      return error.message ?? "Authentication failed";
-    } catch (e) {
-      return "An unexpected error occurred: $e";
+      return const SignInResult.success();
+    } on ApiException catch (error) {
+      if (error.code == 'email_not_verified') {
+        return const SignInResult.emailNotVerified();
+      }
+      return SignInResult.failure(error.message);
     }
   }
 
-  /// Create an auth account and save its non-sensitive profile in Firestore.
+  /// Creates an account. It stays inactive until [verifyEmail] succeeds.
+  /// Returns an error message, or null on success, like the methods below.
   static Future<String?> signUp({
     required String name,
     required String email,
     required String password,
     required String phoneNumber,
-  }) async {
-    firebase_auth.User? authUser;
-    try {
-      final credential = await firebase_auth.FirebaseAuth.instance
-          .createUserWithEmailAndPassword(email: email, password: password);
-      authUser = credential.user;
+  }) {
+    return _send('register', {
+      'first_name': name,
+      'email': email,
+      'phone_number': phoneNumber,
+      'password': password,
+      'confirm_password': password,
+    });
+  }
 
-      if (authUser == null) {
-        return "Account creation failed: Firebase did not return a user.";
-      }
+  static Future<String?> verifyEmail({
+    required String email,
+    required String code,
+  }) {
+    return _send('verify-email', {'email': email, 'otp': code});
+  }
 
-      await authUser.updateDisplayName(name);
+  static Future<String?> resendVerificationCode(String email) {
+    return _send('resend-otp', {'email': email});
+  }
 
-      final user = UserModel(
-        uid: authUser.uid,
-        name: name,
-        email: email,
-        phoneNumber: phoneNumber,
+  static Future<String?> sendPasswordResetCode(String email) {
+    return _send('forgot-password', {'email': email});
+  }
+
+  static Future<String?> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) {
+    return _send('reset-password', {
+      'email': email,
+      'otp': code,
+      'new_password': newPassword,
+    });
+  }
+
+  /// Signs in with Google. Django verifies the ID token.
+  static Future<GoogleAuthResult> signInWithGoogle() async {
+    if (_googleClientId.isEmpty) {
+      return const GoogleAuthResult.failure(
+        'Google login is not set up yet. Please use your email.',
       );
-      await FirebaseFirestore.instance
-          .collection('all users')
-          .doc(authUser.uid)
-          .set(user.toMap());
-      return null;
-    } on firebase_auth.FirebaseAuthException catch (error) {
-      final cleanupError = await _deleteIncompleteAccount(authUser);
-      final message = error.message ?? "Account creation failed";
-      if (cleanupError != null) {
-        return "$message. Account cleanup also failed: $cleanupError";
-      }
-      return message;
-    } on FirebaseException catch (error) {
-      final cleanupError = await _deleteIncompleteAccount(authUser);
-      if (cleanupError != null) {
-        return "Could not save your profile: ${error.message ?? error.code}. "
-            "Account cleanup also failed: $cleanupError";
-      }
-      return "Could not save your profile: ${error.message ?? error.code}";
-    } catch (e) {
-      final cleanupError = await _deleteIncompleteAccount(authUser);
-      if (cleanupError != null) {
-        return "An unexpected error occurred: $e. "
-            "Account cleanup also failed: $cleanupError";
-      }
-      return "An unexpected error occurred: $e";
     }
-  }
-
-  static Future<String?> _deleteIncompleteAccount(
-    firebase_auth.User? authUser,
-  ) async {
-    if (authUser == null) {
-      return null;
-    }
-
     try {
-      await authUser.delete();
-      return null;
-    } on firebase_auth.FirebaseAuthException catch (error) {
-      return error.message ?? error.code;
-    } catch (error) {
-      return error.toString();
+      final google = GoogleSignIn.instance;
+      if (!_googleReady) {
+        await google.initialize(serverClientId: _googleClientId);
+        _googleReady = true;
+      }
+      if (!google.supportsAuthenticate()) {
+        return const GoogleAuthResult.failure(
+          'Google login is not available on this device.',
+        );
+      }
+
+      final account = await google.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        return const GoogleAuthResult.failure('Google sign-in failed.');
+      }
+      await _startSession(
+        await ApiClient.post('google-login', {'id_token': idToken}),
+      );
+      return const GoogleAuthResult.success();
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        return const GoogleAuthResult.cancelled();
+      }
+      return const GoogleAuthResult.failure('Google sign-in failed.');
+    } on PlatformException {
+      return const GoogleAuthResult.failure('Google sign-in failed.');
+    } on ApiException catch (error) {
+      return GoogleAuthResult.failure(error.message);
     }
   }
 
-  /// Sign out the current user
+  /// Logs out on this device, even when the server cannot be reached.
   static Future<void> signOut() async {
+    final refreshToken = _refreshToken;
+    await _clearSession();
+
+    if (refreshToken != null) {
+      try {
+        await ApiClient.post(
+          'logout',
+          {'refresh': refreshToken},
+          accessToken: await _newAccessToken(refreshToken),
+          timeout: _shortTimeout,
+        );
+      } on ApiException catch (error) {
+        debugPrint('AuthService.signOut: ${error.message}');
+      }
+    }
+    if (_googleReady) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (error) {
+        debugPrint('AuthService.signOut Google: ${error.runtimeType}');
+      }
+    }
+  }
+
+  static Future<String?> _send(String path, Map<String, dynamic> body) async {
     try {
-      await firebase_auth.FirebaseAuth.instance.signOut();
-    } catch (e) {
-      debugPrint("AuthService.signOut error: $e");
+      await ApiClient.post(path, body);
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    }
+  }
+
+  static Future<String> _newAccessToken(String refreshToken) async {
+    final data = await ApiClient.post(
+      'token/refresh',
+      {'refresh': refreshToken},
+      timeout: _shortTimeout,
+    );
+    return data['access'] as String;
+  }
+
+  static Future<void> _startSession(Map<String, dynamic> data) async {
+    _refreshToken = data['refresh'] as String;
+    _user = UserModel.fromMap(data['user'] as Map<String, dynamic>);
+    try {
+      await _storage.write(
+        key: _sessionKey,
+        value: jsonEncode({'refresh': _refreshToken, 'user': _user!.toMap()}),
+      );
+    } catch (error) {
+      // Still logged in, but only until the app is closed.
+      debugPrint('AuthService could not save the login: ${error.runtimeType}');
+    }
+  }
+
+  static Future<void> _clearSession() async {
+    _refreshToken = null;
+    _user = null;
+    try {
+      await _storage.delete(key: _sessionKey);
+    } catch (error) {
+      debugPrint('AuthService could not clear the login: ${error.runtimeType}');
     }
   }
 }
